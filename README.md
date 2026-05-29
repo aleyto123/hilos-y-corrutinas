@@ -1,38 +1,31 @@
-# Informe: El Peligro de Bloquear el Hilo Principal (Main Thread)
+# Informe: Asincronía con ExecutorService y Callbacks
 
-Este proyecto es una demostración educativa sobre cómo funciona el flujo de ejecución en Android y por qué **nunca** debemos realizar tareas pesadas en el hilo de la interfaz de usuario.
+En esta rama (`sin-corrutinas`), exploramos cómo gestionábamos las tareas en segundo plano antes de que las Corrutinas de Kotlin se volvieran el estándar.
 
-## 📝 Descripción del Experimento
+## 🏗️ La Estructura: ExecutorService
 
-La aplicación consta de tres elementos principales:
-1.  **Contador (TextView):** Muestra un número que se incrementa.
-2.  **Botón "Sumar 1":** Realiza una tarea ligera (incrementar una variable y actualizar el texto).
-3.  **Botón "Tarea Pesada":** Simula una operación costosa (descarga de archivos, procesamiento de datos, etc.) usando `Thread.sleep(5000)`.
+En lugar de crear un hilo manualmente con `Thread { ... }`, usamos un **ExecutorService**. Es una herramienta más profesional que gestiona un "pool" (grupo) de hilos por nosotros, optimizando los recursos del sistema.
 
-## 🧪 Comportamiento Observado
+## 📞 El Concepto de Callback
 
-1.  **Fase de Fluidez:** Al presionar el botón de "Sumar 1", la UI responde instantáneamente. El hilo principal está libre y puede procesar el evento de clic y redibujar el número de inmediato.
-2.  **Fase de Bloqueo:** Al presionar "Tarea Pesada", la aplicación deja de responder por completo durante 5 segundos:
-    *   Si intentas pulsar el botón de suma, no ocurre nada.
-    *   Las animaciones de los botones (el efecto visual al tocar) desaparecen.
-    *   La aplicación parece "congelada".
-3.  **Recuperación:** Una vez terminados los 5 segundos, todos los clics que hiciste durante el bloqueo se procesan de golpe, o simplemente la app vuelve a la normalidad.
+Como el código en segundo plano no puede "devolver" un valor directamente al hilo principal de forma síncrona, usamos un **Callback**. Es básicamente pasar una función como parámetro que será ejecutada cuando el trabajo termine.
 
-## 💡 Explicación Técnica (Concepto de Main Thread)
+```kotlin
+private fun simularDescarga(onComplete: (String) -> Unit) {
+    executor.execute {
+        // Trabajo pesado aquí...
+        onComplete("Resultado")
+    }
+}
+```
 
-En Android, el sistema utiliza un modelo de **hilo único** para la interfaz de usuario, conocido como **Main Thread** o **UI Thread**. 
+## 🛤️ Viaje de la Información (Paso a Paso)
 
-Su responsabilidad es:
-*   **Dibujar la pantalla** (a una velocidad de 60 o 120 veces por segundo).
-*   **Escuchar eventos** (toques, gestos, teclado).
-
-### ¿Por qué ocurrió el error?
-Al ejecutar `Thread.sleep(5000)` dentro del `onClickListener`, obligamos al Main Thread a detenerse. Mientras el hilo está durmiendo:
-1.  No puede calcular cómo debe verse el botón presionado.
-2.  No puede actualizar el texto del contador.
-3.  No puede avisar al sistema de que el usuario está interactuando.
-
-Si el bloqueo durara más de unos segundos, Android lanzaría un error **ANR (Application Not Responding)**, invitando al usuario a cerrar la aplicación porque el sistema asume que la app se ha roto.
+1.  **Salida (Main Thread):** El usuario pulsa el botón. Llamamos a `simularDescarga`.
+2.  **Salto al Vacío:** El `ExecutorService` toma la tarea y la mueve a un **Hilo Secundario**. El Main Thread queda libre inmediatamente (por eso el contador sigue funcionando).
+3.  **Procesamiento:** El hilo secundario espera 3 segundos simulando la descarga.
+4.  **El Retorno (Callback):** Una vez terminada la espera, el hilo secundario llama a la función `onComplete`.
+5.  **Entrada a la UI:** Dentro de ese callback, usamos `runOnUiThread`. Esto es necesario porque, aunque el trabajo terminó, **seguimos estando en el hilo secundario**. Necesitamos "saltar" de vuelta al Main Thread para poder escribir el texto en el `TextView`.
 
 ---
-**Conclusión para el estudiante:** Las tareas que toman tiempo (red, bases de datos, cálculos complejos) deben enviarse a **hilos secundarios** o usar **Corrutinas**, permitiendo que el Main Thread quede siempre libre para atender al usuario.
+**Conclusión:** Este método funciona perfectamente, pero a medida que las apps se vuelven complejas, terminamos con muchos callbacks anidados (lo que se conoce como "Callback Hell"). Por eso nacieron las Corrutinas: para que este código asíncrono se pueda leer como si fuera síncrono.

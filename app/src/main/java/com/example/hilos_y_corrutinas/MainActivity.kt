@@ -4,31 +4,59 @@ import android.os.Bundle
 import android.widget.Button
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
 
-    private var count = 0
+    // ExecutorService: Un "pool" de hilos que gestiona tareas en segundo plano
+    private val executor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Establecemos el diseño desde el archivo XML que creamos
         setContentView(R.layout.activity_main)
 
         val tvCounter = findViewById<TextView>(R.id.textViewCounter)
         val btnIncrement = findViewById<Button>(R.id.btnIncrement)
         val btnHeavyTask = findViewById<Button>(R.id.btnHeavyTask)
 
-        // Botón 1: Suma 1 al contador
         btnIncrement.setOnClickListener {
-            count++
-            tvCounter.text = count.toString()
+            val currentText = tvCounter.text.toString()
+            val currentCount = currentText.toIntOrNull() ?: 0
+            tvCounter.text = (currentCount + 1).toString()
         }
 
-        // Botón 2: Simula una tarea pesada que bloquea todo
         btnHeavyTask.setOnClickListener {
-            // Simulamos un proceso que tarda 5 segundos
-            // Esto detendrá al "Camarero" (Main Thread) y la app se congelará
-            Thread.sleep(5000)
+            tvCounter.text = "Descargando..."
+            
+            // Llamamos a nuestra función de simulación usando un Callback
+            simularDescarga { resultado ->
+                // Este bloque es el CALLBACK que se ejecuta cuando termina la tarea
+                runOnUiThread {
+                    tvCounter.text = resultado
+                }
+            }
         }
+    }
+
+    // Función que usa ExecutorService y un Callback (una función como parámetro)
+    private fun simularDescarga(onComplete: (String) -> Unit) {
+        executor.execute {
+            // --- HILO SECUNDARIO ---
+            try {
+                Thread.sleep(3000) // Simula descarga
+            } catch (e: InterruptedException) {
+                e.printStackTrace()
+            }
+            
+            val datos = "Descarga completada"
+            
+            // Enviamos el resultado de vuelta a través del callback
+            onComplete(datos)
+        }
+    }
+    
+    override fun onDestroy() {
+        super.onDestroy()
+        executor.shutdown() // Importante cerrar el executor al destruir la actividad
     }
 }
