@@ -4,31 +4,49 @@ import android.os.Bundle
 import android.widget.Button
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
-    private var count = 0
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Establecemos el diseño desde el archivo XML que creamos
         setContentView(R.layout.activity_main)
 
         val tvCounter = findViewById<TextView>(R.id.textViewCounter)
         val btnIncrement = findViewById<Button>(R.id.btnIncrement)
         val btnHeavyTask = findViewById<Button>(R.id.btnHeavyTask)
 
-        // Botón 1: Suma 1 al contador
+        // Botón 1: Contador normal
         btnIncrement.setOnClickListener {
-            count++
-            tvCounter.text = count.toString()
+            val currentCount = tvCounter.text.toString().toIntOrNull() ?: 0
+            tvCounter.text = (currentCount + 1).toString()
         }
 
-        // Botón 2: Simula una tarea pesada que bloquea todo
+        // Botón 2: Tarea pesada con CORRUTINAS
         btnHeavyTask.setOnClickListener {
-            // Simulamos un proceso que tarda 5 segundos
-            // Esto detendrá al "Camarero" (Main Thread) y la app se congelará
-            Thread.sleep(5000)
+            // lifecycleScope.launch: Abre una puerta al mundo de las corrutinas
+            lifecycleScope.launch {
+                tvCounter.text = "Descargando..."
+                
+                // Llamamos a la función asíncrona pero se lee como síncrona
+                val resultado = realizarDescarga()
+                
+                // Cuando termina la descarga, volvemos aquí automáticamente
+                tvCounter.text = resultado
+            }
+        }
+    }
+
+    // 'suspend' significa que esta función puede "pausarse"
+    private suspend fun realizarDescarga(): String {
+        // 'withContext' cambia temporalmente a un hilo de trabajo (IO)
+        return withContext(Dispatchers.IO) {
+            delay(3000) // delay es la versión amable de Thread.sleep
+            "¡Descarga con Corrutinas lista!"
         }
     }
 }
