@@ -24,11 +24,19 @@ class MainActivity : ComponentActivity() {
             tvCounter.text = count.toString()
         }
 
-        // Botón 2: Simula una tarea pesada que bloquea todo
+        // Botón 2: Simula una tarea pesada usando un Hilo secundario
         btnHeavyTask.setOnClickListener {
-            // Simulamos un proceso que tarda 5 segundos
-            // Esto detendrá al "Camarero" (Main Thread) y la app se congelará
-            Thread.sleep(5000)
+            // Creamos un hilo nuevo para que el Main Thread no se detenga
+            Thread {
+                // Tarea pesada (simulada)
+                Thread.sleep(5000)
+
+                // Al terminar, necesitamos volver al hilo principal para tocar la UI
+                runOnUiThread {
+                    // Cambiamos el color de fondo o el texto para avisar que terminó
+                    btnHeavyTask.text = "¡Tarea Terminada!"
+                }
+            }.start()
         }
     }
 }
